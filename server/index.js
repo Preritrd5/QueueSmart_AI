@@ -15,13 +15,15 @@ const TWILIO_API_KEY_SECRET = process.env.TWILIO_API_KEY_SECRET;
 const TWILIO_ACCOUNT_SID    = process.env.TWILIO_ACCOUNT_SID;
 
 let client;
-if (TWILIO_API_KEY_SID && TWILIO_API_KEY_SECRET && TWILIO_ACCOUNT_SID) {
+const isMockTwilio = TWILIO_ACCOUNT_SID?.includes('MOCK') || TWILIO_API_KEY_SID?.includes('MOCK');
+
+if (TWILIO_API_KEY_SID && TWILIO_API_KEY_SECRET && TWILIO_ACCOUNT_SID && !isMockTwilio) {
   client = twilio(TWILIO_API_KEY_SID, TWILIO_API_KEY_SECRET, {
     accountSid: TWILIO_ACCOUNT_SID
   });
   console.log('[TWILIO] Client initialized successfully!');
 } else {
-  console.warn('[TWILIO] Missing credentials. Send OTP will fail until configured in .env');
+  console.warn('[TWILIO] Missing or Mock credentials. Send OTP will use Demo Mode (no real message sent).');
 }
 
 // ─── Gemini AI Initialization ──────────────────────────────────────────────
@@ -29,12 +31,12 @@ const GEMINI_API_KEY = process.env.VITE_GEMINI_API_KEY;
 let genAI;
 let model;
 
-if (GEMINI_API_KEY) {
+if (GEMINI_API_KEY && !GEMINI_API_KEY.includes('MOCK')) {
   genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
   model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
   console.log('[GEMINI] AI initialized successfully!');
 } else {
-  console.warn('[GEMINI] Missing API Key. Symptom analysis will fail.');
+  console.warn('[GEMINI] Missing or Mock API Key. Symptom analysis will use fallback logic.');
 }
 
 // ─── Send OTP via WhatsApp Sandbox (FREE, no registration needed) ───────────
@@ -51,7 +53,8 @@ app.post('/api/send-otp', async (req, res) => {
     }
 
     if (!client) {
-        return res.status(500).json({ error: 'Twilio client not initialized. Check server environment variables.' });
+        console.log(`[TWILIO DEMO] Simulating OTP ${otp} send to ${phone} (No real message sent)`);
+        return res.json({ success: true, channel: 'whatsapp', sid: 'MOCK_SID_DEMO_MODE', demo: true });
     }
 
     try {
