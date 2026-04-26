@@ -138,6 +138,49 @@ export const AuthProvider = ({ children }) => {
   };
 
   const bookToken = async (tokenData) => {
+    const { centerId, symptoms, estimatedServiceTime, priorityLevel } = tokenData;
+    
+    let aiEstimation = { 
+      estimatedServiceTime: estimatedServiceTime || 30, 
+      priorityLevel: priorityLevel || 'medium' 
+    };
+    
+    // 1. Fetch AI Estimation only if not provided
+    if (!estimatedServiceTime) {
+      try {
+        const response = await fetch('http://localhost:3001/api/estimate-service-time', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ symptoms: symptoms || "General checkup" })
+        });
+        if (response.ok) {
+          aiEstimation = await response.json();
+        }
+      } catch (e) {
+        console.warn("AI Estimation failed, using defaults:", e);
+      }
+    }
+
+    // 2. Fetch current queue for this center to calculate position and wait time
+    let position = 1;
+    let waitTime = 0;
+    
+    try {
+      const q = query(
+        collection(db, "tokens"), 
+        where("centerId", "==", centerId),
+        where("status", "==", "waiting")
+      );
+      const snapshot = await getDocs(q);
+      const activeTokens = snapshot.docs.map(doc => doc.data());
+      
+      position = activeTokens.length + 1;
+      // Wait time is sum of estimatedServiceTime of all users ahead
+      waitTime = activeTokens.reduce((sum, t) => sum + (t.estimatedServiceTime || 30), 0);
+    } catch (e) {
+      console.warn("Could not fetch queue state, using defaults:", e);
+    }
+
     const newToken = {
       tokenId: `TKN-${Math.floor(Math.random() * 10000)}`,
       userId: user?.userId,
@@ -145,6 +188,10 @@ export const AuthProvider = ({ children }) => {
       userAge: user?.age,
       status: 'waiting',
       createdAt: new Date().toISOString(),
+      position,
+      waitTime,
+      estimatedServiceTime: aiEstimation.estimatedServiceTime,
+      priorityLevel: aiEstimation.priorityLevel,
       ...tokenData
     };
 
@@ -159,12 +206,13 @@ export const AuthProvider = ({ children }) => {
     localStorage.setItem(TOKENS_KEY, JSON.stringify(updatedTokens));
 
     try {
-      await addDoc(collection(db, "tokens"), sanitizedToken);
+      const docRef = await addDoc(collection(db, "tokens"), sanitizedToken);
+      sanitizedToken.id = docRef.id;
     } catch (e) {
       console.warn("Firestore Booking Failed (saved locally):", e);
     }
     
-    return newToken;
+    return sanitizedToken;
   };
 
   const cancelToken = async (tokenId) => {

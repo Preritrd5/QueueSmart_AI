@@ -1,6 +1,8 @@
 import React, { useState, useCallback, useMemo, memo } from 'react';
 import { GoogleMap, useJsApiLoader, Marker } from '@react-google-maps/api';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 import { centers, getQueueStatus } from '../utils/mockData';
 import { Clock, Navigation, Users, ArrowRight, X, MapPin, Search, Star, ShieldCheck } from 'lucide-react';
 
@@ -21,8 +23,37 @@ const mapGoldStyles = [
 ];
 
 const FindCenters = () => {
+  const { user, bookToken } = useAuth();
+  const navigate = useNavigate();
   const [selectedCenter, setSelectedCenter] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [symptoms, setSymptoms] = useState('');
+  const [isBooking, setIsBooking] = useState(false);
+
+  const handleJoinQueue = async () => {
+    if (!user) {
+      alert("Please sign in to join the queue");
+      return;
+    }
+    if (!selectedCenter) return;
+
+    setIsBooking(true);
+    try {
+      await bookToken({
+        centerId: selectedCenter.id,
+        centerName: selectedCenter.name,
+        centerAddress: selectedCenter.address,
+        serviceType: "General Checkup",
+        symptoms: symptoms
+      });
+      navigate('/live-status');
+    } catch (error) {
+      console.error("Booking failed:", error);
+      alert("Booking failed. Please try again.");
+    } finally {
+      setIsBooking(false);
+    }
+  };
   
   const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || "";
   const isMockKey = apiKey.includes('MOCK') || apiKey === "";
@@ -137,8 +168,26 @@ const FindCenters = () => {
                   <InfoCard icon={<Navigation className="text-blue-500" />} label="Dist" value="1.2km" />
                 </div>
 
-                <button className="w-full m3-button m3-button-gold py-6 justify-center text-2xl shadow-gold font-black">
-                  Join Queue <ArrowRight size={32} />
+                <div className="space-y-4">
+                  <label className="text-[10px] uppercase font-black text-slate-400 tracking-widest ml-1">Describe Symptoms (Optional)</label>
+                  <textarea 
+                    value={symptoms}
+                    onChange={(e) => setSymptoms(e.target.value)}
+                    placeholder="e.g. Fever for 2 days, slight headache..."
+                    className="w-full bg-slate-50 border border-slate-200 rounded-3xl p-6 outline-none focus:border-primary font-bold text-slate-700 transition-colors shadow-sm min-h-[120px] resize-none"
+                  />
+                </div>
+
+                <button 
+                  onClick={handleJoinQueue}
+                  disabled={isBooking}
+                  className="w-full m3-button m3-button-gold py-6 justify-center text-2xl shadow-gold font-black disabled:opacity-50 disabled:scale-100"
+                >
+                  {isBooking ? (
+                    <div className="w-8 h-8 border-4 border-white/30 border-t-white rounded-full animate-spin" />
+                  ) : (
+                    <>Join Queue <ArrowRight size={32} /></>
+                  )}
                 </button>
               </div>
             </motion.div>

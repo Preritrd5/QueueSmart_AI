@@ -1,103 +1,223 @@
+// -----------------------------
+// 🔧 SERVICE DEFINITIONS
+// -----------------------------
+
+export const SERVICES = {
+  hospital: [
+    "OPD Consultation",
+    "Emergency",
+    "Cardiology",
+    "General Checkup",
+    "Fever Treatment",
+    "Respiratory Issues",
+    "Blood Test",
+    "X-Ray / Scan",
+    "Vaccination"
+  ],
+
+  bank: [
+    "Account Opening",
+    "Cash Deposit",
+    "Cash Withdrawal",
+    "Loan Inquiry",
+    "KYC Update",
+    "Passbook Update",
+    "ATM Card Issue",
+    "Net Banking Issue"
+  ],
+
+  government: [
+    "Aadhaar Update",
+    "Passport Service",
+    "Voter ID",
+    "Property Tax",
+    "Trade License",
+    "Birth Certificate",
+    "Income Certificate",
+    "Land Records"
+  ],
+
+  transport: [
+    "Ticket Booking",
+    "Reservation Issue",
+    "Refund Request",
+    "Platform Inquiry",
+    "Seat Availability",
+    "Tatkal Booking"
+  ],
+
+  utility: [
+    "Electricity Bill",
+    "Water Bill",
+    "Gas Connection",
+    "Broadband Issue",
+    "Mobile Recharge",
+    "Complaint Registration"
+  ]
+};
+
+// -----------------------------
+// 👥 SAMPLE USERS
+// -----------------------------
+
+const USERS = [
+  "Ravi", "Suresh", "Anita", "Kiran", "Meena",
+  "Arjun", "Sneha", "Rohit", "Divya", "Lakshmi",
+  "Manoj", "Pooja", "Vikram", "Nisha", "Ajay"
+];
+
+// -----------------------------
+// 🧠 SERVICE TIME BASE (AI-LIKE MOCK)
+// -----------------------------
+
+const SERVICE_TIME_MAP = {
+  // Hospital
+  "Emergency": { time: 50, priority: "high" },
+  "Cardiology": { time: 45, priority: "high" },
+  "Fever Treatment": { time: 25, priority: "medium" },
+  "General Checkup": { time: 15, priority: "low" },
+
+  // Bank
+  "Account Opening": { time: 35, priority: "medium" },
+  "Cash Deposit": { time: 10, priority: "low" },
+  "Loan Inquiry": { time: 40, priority: "high" },
+
+  // Govt
+  "Passport Service": { time: 30, priority: "high" },
+  "Aadhaar Update": { time: 20, priority: "medium" },
+
+  // Transport
+  "Reservation Issue": { time: 20, priority: "medium" },
+  "Ticket Booking": { time: 10, priority: "low" },
+
+  // Utility
+  "Gas Connection": { time: 25, priority: "medium" },
+  "Electricity Bill": { time: 10, priority: "low" }
+};
+
+// -----------------------------
+// 🎲 HELPERS
+// -----------------------------
+
+const random = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+const getServiceMeta = (service) => {
+  return SERVICE_TIME_MAP[service] || { time: 15, priority: "low" };
+};
+
+// -----------------------------
+// 👥 GENERATE QUEUE
+// -----------------------------
+
+export const generateQueue = (sector, count = 20) => {
+  const services = SERVICES[sector];
+
+  return Array.from({ length: count }, (_, i) => {
+    const service = random(services);
+    const meta = getServiceMeta(service);
+
+    return {
+      tokenId: `${sector.toUpperCase().slice(0,3)}-${Math.floor(Math.random() * 9000) + 1000}`,
+      userName: random(USERS),
+      serviceType: service,
+      estimatedServiceTime: meta.time,
+      aiPriorityLevel: meta.priority,
+      status: "waiting",
+      createdAt: new Date(Date.now() - (count - i) * 300000).toISOString() // Spaced out creation times
+    };
+  });
+};
+
+// -----------------------------
+// 🏢 CENTERS DATA
+// -----------------------------
+
 export const centers = [
   {
-    id: 'blr-hosp-1',
-    name: 'Victoria Hospital',
-    address: 'Kalasipalayam, Bengaluru, Karnataka 560002',
+    id: "blr-hosp-1",
+    sector: "hospital",
+    name: "Victoria Hospital",
+    address: "Kalasipalayam, Bengaluru",
     lat: 12.9641,
     lng: 77.5750,
-    queueSize: 42,
-    hours: '09:00 AM - 05:00 PM',
-    serviceType: 'Health, OPD, Consultation, Emergency'
+    hours: "09:00 AM - 05:00 PM",
+    serviceTypes: SERVICES.hospital,
+    queue: generateQueue("hospital", 40),
+    get queueSize() { return this.queue.length; }
   },
+
   {
-    id: 'blr-hosp-2',
-    name: 'St. Johns Medical College',
-    address: 'Sarjapur Road, Bengaluru 560034',
-    lat: 12.9340,
-    lng: 77.6120,
-    queueSize: 15,
-    hours: '24 Hours',
-    serviceType: 'Health, Speciality, Emergency'
+    id: "blr-bank-1",
+    sector: "bank",
+    name: "SBI MG Road",
+    address: "MG Road, Bengaluru",
+    lat: 12.9750,
+    lng: 77.6050,
+    hours: "10:00 AM - 04:00 PM",
+    serviceTypes: SERVICES.bank,
+    queue: generateQueue("bank", 30),
+    get queueSize() { return this.queue.length; }
   },
+
   {
-    id: 'blr-hosp-3',
-    name: 'Manipal Hospital',
-    address: 'Old Airport Road, Bengaluru 560017',
-    lat: 12.9592,
-    lng: 77.6444,
-    queueSize: 8,
-    hours: '24 Hours',
-    serviceType: 'Health, Multispeciality, Emergency'
-  },
-  {
-    id: 'blr-bbmp-1',
-    name: 'BBMP Head Office',
-    address: 'Hudson Circle, Bengaluru, Karnataka 560001',
-    lat: 12.9678,
-    lng: 77.5878,
-    queueSize: 12,
-    hours: '10:00 AM - 05:30 PM',
-    serviceType: 'Property Tax, Trade License'
-  },
-  {
-    id: 'blr-one-1',
-    name: 'Cauvery Bhavan (Bangalore One)',
-    address: 'KG Road, Bengaluru, Karnataka 560009',
+    id: "blr-gov-1",
+    sector: "government",
+    name: "Cauvery Bhavan",
+    address: "KG Road, Bengaluru",
     lat: 12.9745,
     lng: 77.5830,
-    queueSize: 85,
-    hours: '08:00 AM - 08:00 PM',
-    serviceType: 'Utility Bills, Passports, Aadhaar'
+    hours: "08:00 AM - 08:00 PM",
+    serviceTypes: SERVICES.government,
+    queue: generateQueue("government", 45),
+    get queueSize() { return this.queue.length; }
   },
+
   {
-    id: 'blr-sunk-1',
-    name: 'Sunkadakatte Bangalore One',
-    address: 'Magadi Main Rd, Sunkadakatte, Bengaluru, Karnataka 560091',
-    lat: 12.9865,
-    lng: 77.5090,
-    queueSize: 28,
-    hours: '08:00 AM - 07:00 PM',
-    serviceType: 'Aadhaar, Voter ID, Certificates'
+    id: "blr-trans-1",
+    sector: "transport",
+    name: "Majestic Railway Station",
+    address: "Majestic, Bengaluru",
+    lat: 12.9767,
+    lng: 77.5713,
+    hours: "24 Hours",
+    serviceTypes: SERVICES.transport,
+    queue: generateQueue("transport", 35),
+    get queueSize() { return this.queue.length; }
   },
+
   {
-    id: 'blr-hosp-4',
-    name: 'Apollo Hospital',
-    address: 'Bannerghatta Road, Bengaluru 560076',
-    lat: 12.8959,
-    lng: 77.5986,
-    queueSize: 18,
-    hours: '24 Hours',
-    serviceType: 'Health, Multispeciality, Cardiology'
-  },
-  {
-    id: 'blr-rjn-1',
-    name: 'Rajajinagar Mini Vidhana Soudha',
-    address: '2nd Block, Rajajinagar, Bengaluru 560010',
-    lat: 12.9900,
-    lng: 77.5533,
-    queueSize: 56,
-    hours: '10:00 AM - 05:00 PM',
-    serviceType: 'Caste/Income Certificates, Land Records'
+    id: "blr-util-1",
+    sector: "utility",
+    name: "BESCOM Office",
+    address: "Indiranagar, Bengaluru",
+    lat: 12.9716,
+    lng: 77.6412,
+    hours: "09:00 AM - 06:00 PM",
+    serviceTypes: SERVICES.utility,
+    queue: generateQueue("utility", 25),
+    get queueSize() { return this.queue.length; }
   }
 ];
 
-export const getQueueStatus = (queueSize) => {
-  if (queueSize > 30) return { label: 'Full Queue', color: 'text-slate-900', bg: 'bg-slate-100', dot: 'bg-slate-900', icon: '⚫' };
-  if (queueSize > 20) return { label: 'High Crowd', color: 'text-rose-600', bg: 'bg-rose-50', dot: 'bg-rose-500', icon: '🔴' };
-  if (queueSize > 10) return { label: 'Medium Crowd', color: 'text-amber-600', bg: 'bg-amber-50', dot: 'bg-amber-500', icon: '🟡' };
-  return { label: 'Low Crowd', color: 'text-green-600', bg: 'bg-green-50', dot: 'bg-green-500', icon: '🟢' };
+// -----------------------------
+// ⏱️ WAIT TIME CALCULATION
+// -----------------------------
+
+export const calculateWaitTime = (queue, index) => {
+  return queue
+    .slice(0, index)
+    .reduce((sum, user) => sum + user.estimatedServiceTime, 0);
 };
 
-export const getQueueColor = (size) => {
-  if (size < 20) return '#4CAF50'; // Green
-  if (size < 50) return '#FF9800'; // Orange
-  return '#F44336'; // Red
-};
+// -----------------------------
+// 🚦 QUEUE STATUS
+// -----------------------------
 
-// Simulation helper for "Real-time" feel
-export const simulateLiveTraffic = (currentCenters) => {
-  return currentCenters.map(c => ({
-    ...c,
-    queueSize: Math.max(0, c.queueSize + Math.floor(Math.random() * 5) - 2)
-  }));
+export const getQueueStatus = (input) => {
+  const size = Array.isArray(input) ? input.length : input;
+
+  if (size > 30) return { label: 'Full Queue', color: 'text-slate-900', bg: 'bg-slate-100', dot: 'bg-slate-900', icon: '⚫', border: 'border-slate-200' };
+  if (size > 20) return { label: 'High Crowd', color: 'text-rose-600', bg: 'bg-rose-50', dot: 'bg-rose-500', icon: '🔴', border: 'border-rose-200' };
+  if (size > 10) return { label: 'Medium Crowd', color: 'text-amber-600', bg: 'bg-amber-50', dot: 'bg-amber-500', icon: '🟡', border: 'border-amber-200' };
+  return { label: 'Low Crowd', color: 'text-green-600', bg: 'bg-green-50', dot: 'bg-green-500', icon: '🟢', border: 'border-green-200' };
 };

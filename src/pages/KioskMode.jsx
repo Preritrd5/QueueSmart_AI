@@ -1,7 +1,8 @@
 import React, { useState, memo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Ticket, Users, Accessibility, HelpCircle, CheckCircle2, ArrowLeft, Star, Globe, X } from 'lucide-react';
+import { Ticket, Users, Accessibility, HelpCircle, CheckCircle2, ArrowLeft, Star, Globe, X, Loader2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 
 const translations = {
   selectService: { en: 'Select Service', kn: 'ಸೇವೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ', hi: 'सेवा चुनें', ml: 'സേവനം തിരഞ്ഞെടുക്കുക', te: 'సేవను ఎంచుకోండి' },
@@ -19,10 +20,32 @@ const translations = {
 };
 
 const KioskMode = memo(() => {
+  const { bookToken } = useAuth();
   const [step, setStep] = useState('service'); // service, confirm, success
   const [language, setLanguage] = useState('en');
   const [isPriority, setIsPriority] = useState(false);
   const [showLangMenu, setShowLangMenu] = useState(false);
+  const [generatedToken, setGeneratedToken] = useState(null);
+  const [isGenerating, setIsGenerating] = useState(false);
+
+  const handleGenerate = async () => {
+    setIsGenerating(true);
+    try {
+      const token = await bookToken({
+        centerId: 'cauvery-01', 
+        centerName: 'Cauvery Bhavan One',
+        serviceType: 'In-Person Kiosk',
+        priorityType: isPriority ? 'emergency' : 'normal',
+        symptoms: 'Kiosk Walk-in'
+      });
+      setGeneratedToken(token);
+      setStep('success');
+    } catch (error) {
+      console.error("Kiosk generation failed:", error);
+    } finally {
+      setIsGenerating(false);
+    }
+  };
 
   const services = [
     { id: 'aadhaar', label: { en: 'Aadhaar Services', kn: 'ಆಧಾರ್ ಸೇವೆಗಳು', hi: 'आधार सेवाएं', ml: 'ആധാർ സേവനങ്ങൾ', te: 'ఆధార్ సేవలు' }, icon: <Ticket className="w-8 h-8 md:w-12 md:h-12" /> },
@@ -182,7 +205,13 @@ const KioskMode = memo(() => {
                 
                 <div className="flex flex-col sm:flex-row gap-4 md:gap-6">
                   <button onClick={() => setStep('service')} className="flex-1 py-4 md:py-6 rounded-2xl bg-slate-50 text-xl md:text-2xl font-black text-slate-600 border border-slate-200 hover:bg-slate-100 shadow-sm transition-colors">{t('back')}</button>
-                  <button onClick={() => setStep('success')} className="flex-1 py-4 md:py-6 rounded-2xl bg-primary text-white text-xl md:text-2xl font-black shadow-gold hover:scale-105 transition-transform">{t('generate')}</button>
+                  <button 
+                    onClick={handleGenerate} 
+                    disabled={isGenerating}
+                    className="flex-1 py-4 md:py-6 rounded-2xl bg-primary text-white text-xl md:text-2xl font-black shadow-gold hover:scale-105 transition-transform flex items-center justify-center gap-3"
+                  >
+                    {isGenerating ? <Loader2 className="animate-spin" /> : t('generate')}
+                  </button>
                 </div>
              </div>
           </motion.div>

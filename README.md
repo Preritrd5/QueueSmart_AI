@@ -1,16 +1,92 @@
-# React + Vite
+# 🚀 QueueSmart AI
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+**QueueSmart AI** is a state-of-the-art, real-time queue management system designed to eliminate long waiting times and optimize service flow across multiple sectors including Hospitals, Banks, and Government Offices. Leveraging the power of **Gemini AI** and **Firebase**, it provides accurate predictions and a seamless user experience.
 
-Currently, two official plugins are available:
+---
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## ✨ Key Features
 
-## React Compiler
+- ⏱️ **AI-Powered Predictions**: Uses Google Gemini API to estimate wait times based on historical data and real-time traffic.
+- 📡 **Real-Time Live Tracker**: Live updates of queue positions using Firebase Firestore's real-time listeners.
+- 🏥 **Multi-Sector Support**: Tailored configurations for different environments like Healthcare, Finance, and Public Services.
+- 🗺️ **Find Centers**: Integrated Google Maps to locate the nearest service centers with active queues.
+- 📞 **Smart Communication**: Integrated Twilio support for automated call forwarding and SMS notifications.
+- 🔐 **Secure Authentication**: Robust user and admin authentication powered by Firebase Auth.
+- 📊 **Admin Dashboard**: Comprehensive management panel for service providers to monitor and manage queues.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+---
 
-## Expanding the ESLint configuration
+## 🛠️ Tech Stack
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+- **Frontend**: React.js, Vite, Tailwind CSS / Vanilla CSS
+- **Backend**: Node.js, Express.js
+- **Database & Real-time**: Firebase Firestore
+- **AI/ML**: Google Gemini API
+- **Maps**: Google Maps Platform API
+- **Communication**: Twilio API
+
+---
+
+## 🚀 Getting Started
+
+### Prerequisites
+
+- Node.js (v18 or higher)
+- npm or yarn
+- Firebase Project Setup
+- Google Cloud API Key (for Gemini and Maps)
+
+### Installation
+
+1. **Clone the repository:**
+   ```bash
+   git clone https://github.com/Preritrd5/QueueSmart_AI.git
+   cd QueueSmart_AI
+   ```
+
+2. **Install Dependencies:**
+   ```bash
+   # Install frontend dependencies
+   npm install
+
+   # Install server dependencies
+   cd server
+   npm install
+   cd ..
+   ```
+
+3. **Environment Variables:**
+   Create a `.env` file in the root directory and add your credentials:
+   ```env
+   VITE_FIREBASE_API_KEY=your_key
+   VITE_GEMINI_API_KEY=your_key
+   VITE_GOOGLE_MAPS_API_KEY=your_key
+   ```
+
+4. **Run the Application:**
+   ```bash
+   # Start the frontend
+   npm run dev
+
+   # Start the backend server (in a separate terminal)
+   cd server
+   node index.js
+   ```
+
+---
+
+## 📱 Screenshots & Demos
+
+*(Add screenshots here after generation)*
+
+---
+
+## 🤝 Contributing
+
+Contributions are welcome! Please feel free to submit a Pull Request.
+
+---
+
+## 📄 License
+
+This project is licensed under the MIT License.

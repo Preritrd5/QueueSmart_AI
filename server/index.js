@@ -219,9 +219,7 @@ app.post('/api/estimate-service-time', async (req, res) => {
         res.json({
             severity,
             estimatedServiceTime: finalEstimatedTime,
-            aiEstimatedTime,
-            historicalAverage,
-            priorityLevel: req.analysisObj?.priorityLevel || "medium",
+            priorityLevel: req.analysisObj?.priorityLevel || severity || "medium",
             recommendedService: req.analysisObj?.recommendedService || "OPD",
             urgency: req.analysisObj?.urgency || "Within 30 mins"
         });
@@ -230,8 +228,9 @@ app.post('/api/estimate-service-time', async (req, res) => {
         res.json({
             severity: "medium",
             estimatedServiceTime: 30,
-            aiEstimatedTime: 30,
-            historicalAverage: 30
+            priorityLevel: "medium",
+            recommendedService: "OPD",
+            urgency: "Within 30 mins"
         });
     }
 });

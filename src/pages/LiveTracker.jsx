@@ -78,6 +78,7 @@ const LiveTracker = () => {
     try {
       const q = query(
         collection(db, 'tokens'),
+        where('centerId', '==', activeToken.centerId),
         orderBy('createdAt', 'asc')
       );
 
@@ -244,22 +245,18 @@ const LiveTracker = () => {
               <Sparkles className="text-secondary" size={20} />
               <h3 className="font-black text-slate-800 text-lg">AI Wait Time Breakdown</h3>
            </div>
-           <div className="grid grid-cols-3 gap-4 text-center">
+           <div className="grid grid-cols-2 gap-4 text-center">
               <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100">
-                 <p className="text-[10px] uppercase font-black text-slate-400 tracking-widest mb-1">Base AI Estimate</p>
-                 <p className="text-2xl font-black text-slate-700">{activeToken.aiBaseEstimate || activeToken.estimatedWait || 30}m</p>
-              </div>
-              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100">
-                 <p className="text-[10px] uppercase font-black text-slate-400 tracking-widest mb-1">Historical Data</p>
-                 <p className="text-2xl font-black text-slate-700">{activeToken.historicalAverage || activeToken.estimatedWait || 30}m</p>
+                 <p className="text-[10px] uppercase font-black text-slate-400 tracking-widest mb-1">Priority Level</p>
+                 <p className="text-2xl font-black text-primary uppercase">{activeToken.priorityLevel || 'Medium'}</p>
               </div>
               <div className="bg-primary/5 p-4 rounded-2xl border border-primary/20">
                  <p className="text-[10px] uppercase font-black text-primary tracking-widest mb-1">Final Per Patient</p>
-                 <p className="text-2xl font-black text-primary">{activeToken.estimatedServiceTime || activeToken.estimatedWait || 30}m</p>
+                 <p className="text-2xl font-black text-primary">{activeToken.estimatedServiceTime || 30}m</p>
               </div>
            </div>
            <p className="text-xs text-slate-500 font-medium mt-4 text-center">
-             Your total wait time is calculated by adding the individual AI-predicted times of everyone currently ahead of you in the queue.
+             Your total wait time (~{estimatedWaitTime}m) is the sum of AI-predicted service times for all {position - 1} patients ahead of you.
            </p>
         </div>
 
@@ -267,7 +264,7 @@ const LiveTracker = () => {
         <div className="grid grid-cols-2 gap-6">
           <div className="glass-white p-8 rounded-[32px] border border-slate-100 text-center shadow-lg hover:border-primary/20 transition-colors">
             <p className="text-[10px] text-slate-400 uppercase font-black tracking-widest mb-2">Serving Now</p>
-            <p className="text-5xl font-black text-slate-900">#{servingToken ? (position > 0 ? position - 1 : position) : Math.max(1, 45 - position)}</p>
+            <p className="text-5xl font-black text-slate-900">#{servingToken ? servingToken.tokenId.split('-')[1] : 'None'}</p>
             <div className="mt-4 inline-block px-3 py-1 bg-secondary/10 rounded-lg text-[10px] text-secondary font-black uppercase tracking-widest">
               Counter 03
             </div>
