@@ -88,7 +88,7 @@ const SimulationDemo = memo(() => {
              {ivrStep === 0 && (
                <motion.div key="step0" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex flex-col items-center gap-6 md:gap-8 my-auto">
                  <div className="w-20 h-20 md:w-24 md:h-24 bg-green-500 rounded-full flex items-center justify-center shadow-lg shadow-green-500/20">
-                   <PhoneCall size={32} md:size={40} className="text-white" />
+                   <PhoneCall size={40} className="text-white" />
                  </div>
                  <button onClick={() => setIvrStep(1)} className="m3-button bg-green-500 text-white shadow-lg shadow-green-500/30 px-8 md:px-12 py-3 md:py-4 font-bold text-sm md:text-base hover:scale-105 transition-transform">Start IVR Call</button>
                </motion.div>

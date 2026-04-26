@@ -1,6 +1,7 @@
 import React from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import Footer from './Footer';
+import Navbar from './Navbar';
 import GlobalTools from './GlobalTools';
 
 const Layout = () => {
@@ -20,6 +21,8 @@ const Layout = () => {
           Syncing Bangalore Centers...
         </div>
       </div>
+
+      {!isKiosk && <Navbar />}
       
       <main className="flex-grow">
         <Outlet />

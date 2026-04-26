@@ -1,4 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { db } from '../firebase';
+import { collection, addDoc, updateDoc, doc, onSnapshot, query, where, getDocs, setDoc } from 'firebase/firestore';
 
 const AuthContext = createContext();
 
@@ -12,18 +14,30 @@ const TOKENS_KEY = 'qs_tokens_v2';
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [tokens, setTokens] = useState([]);
+  const [loading, setLoading] = useState(true);
 
-  // Load from local storage on mount
+  // Load from local storage on mount and sync across tabs
   useEffect(() => {
-    const savedUser = localStorage.getItem(USER_KEY);
-    const savedTokens = localStorage.getItem(TOKENS_KEY);
+    const loadData = () => {
+      const savedUser = localStorage.getItem(USER_KEY);
+      const savedTokens = localStorage.getItem(TOKENS_KEY);
+      if (savedUser) setUser(JSON.parse(savedUser));
+      if (savedTokens) setTokens(JSON.parse(savedTokens));
+    };
     
-    if (savedUser) {
-      setUser(JSON.parse(savedUser));
-    }
-    if (savedTokens) {
-      setTokens(JSON.parse(savedTokens));
-    }
+    loadData();
+    setLoading(false);
+
+    const handleStorage = (e) => {
+      if (e.key === TOKENS_KEY && e.newValue) {
+        setTokens(JSON.parse(e.newValue));
+      }
+      if (e.key === USER_KEY && e.newValue) {
+        setUser(JSON.parse(e.newValue));
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
   }, []);
 
   // Helper to manage users DB
@@ -37,31 +51,50 @@ export const AuthProvider = ({ children }) => {
     localStorage.setItem(DB_KEY, JSON.stringify(db));
   };
 
-  const login = (email) => {
-    const db = getUsersDB();
-    let existingUser = db.find(u => u.email === email);
-    
-    if (!existingUser) {
-      existingUser = {
-        userId: `USR-${Math.floor(Math.random() * 10000)}`,
-        email,
-        name: email.split('@')[0], 
-        phone: "Not provided",
-        age: 0,
-        isSenior: false,
-        digiLockerLinked: false,
-        isNew: true, // Force them to complete profile
-        createdAt: new Date().toISOString()
-      };
-      saveUserToDB(existingUser);
+  const login = async (email) => {
+    try {
+      const q = query(collection(db, "users"), where("email", "==", email));
+      const querySnapshot = await getDocs(q);
+      
+      let userData;
+      if (!querySnapshot.empty) {
+        userData = { id: querySnapshot.docs[0].id, ...querySnapshot.docs[0].data() };
+      } else {
+        // Create new user in Firestore
+        const userId = `USR-${Math.floor(Math.random() * 10000)}`;
+        userData = {
+          userId,
+          email,
+          name: email.split('@')[0], 
+          phone: "Not provided",
+          age: 0,
+          isSenior: false,
+          digiLockerLinked: false,
+          isNew: true,
+          createdAt: new Date().toISOString()
+        };
+        const docRef = await addDoc(collection(db, "users"), userData);
+        userData.id = docRef.id;
+      }
+      
+      setUser(userData);
+      localStorage.setItem(USER_KEY, JSON.stringify(userData));
+      return userData;
+    } catch (error) {
+      console.error("Firestore Login Error:", error);
+      // Fallback to local storage logic if Firestore fails (e.g. no config)
+      const db_local = getUsersDB();
+      let existingUser = db_local.find(u => u.email === email);
+      if (!existingUser) {
+          existingUser = { userId: `USR-LOCAL`, email, name: email.split('@')[0], isNew: true };
+      }
+      setUser(existingUser);
+      localStorage.setItem(USER_KEY, JSON.stringify(existingUser));
+      return existingUser;
     }
-    
-    setUser(existingUser);
-    localStorage.setItem(USER_KEY, JSON.stringify(existingUser));
-    return existingUser;
   };
 
-  const signup = (email, name) => {
+  const signup = async (email, name) => {
     const db = getUsersDB();
     const existing = db.find(u => u.email === email);
     if (existing) return login(email); 
@@ -84,11 +117,18 @@ export const AuthProvider = ({ children }) => {
     return newUser;
   };
 
-  const updateProfile = (profileData) => {
+  const updateProfile = async (profileData) => {
     const updatedUser = { ...user, ...profileData, isNew: false };
-    saveUserToDB(updatedUser);
     setUser(updatedUser);
     localStorage.setItem(USER_KEY, JSON.stringify(updatedUser));
+
+    try {
+      if (user.id) {
+        await updateDoc(doc(db, "users", user.id), profileData);
+      }
+    } catch (e) {
+      console.warn("Firestore Update Failed (using local only):", e);
+    }
   };
 
   const logout = () => {
@@ -97,18 +137,64 @@ export const AuthProvider = ({ children }) => {
     // Keep tokens in storage so history persists, but it will be filtered for the next logged-in user
   };
 
-  const bookToken = (tokenData) => {
+  const bookToken = async (tokenData) => {
     const newToken = {
       tokenId: `TKN-${Math.floor(Math.random() * 10000)}`,
       userId: user?.userId,
+      userName: user?.name,
+      userAge: user?.age,
       status: 'waiting',
       createdAt: new Date().toISOString(),
       ...tokenData
     };
-    const updatedTokens = [newToken, ...tokens];
+
+    // Strip undefined values to prevent Firestore rejection
+    const sanitizedToken = Object.fromEntries(
+      Object.entries(newToken).filter(([_, v]) => v !== undefined)
+    );
+
+    // Update local state for immediate feedback
+    const updatedTokens = [sanitizedToken, ...tokens];
     setTokens(updatedTokens);
     localStorage.setItem(TOKENS_KEY, JSON.stringify(updatedTokens));
+
+    try {
+      await addDoc(collection(db, "tokens"), sanitizedToken);
+    } catch (e) {
+      console.warn("Firestore Booking Failed (saved locally):", e);
+    }
+    
     return newToken;
+  };
+
+  const cancelToken = async (tokenId) => {
+    // Update locally
+    const updatedTokens = tokens.map(t => 
+      t.tokenId === tokenId ? { ...t, status: 'cancelled' } : t
+    );
+    setTokens(updatedTokens);
+    localStorage.setItem(TOKENS_KEY, JSON.stringify(updatedTokens));
+
+    // Try update Firestore if id exists
+    const targetToken = tokens.find(t => t.tokenId === tokenId);
+    if (targetToken && targetToken.id) {
+      try {
+        await updateDoc(doc(db, "tokens", targetToken.id), { status: 'cancelled' });
+      } catch (e) {
+        console.warn("Firestore Cancel Failed:", e);
+      }
+    } else {
+      // If no id, find it by query
+      try {
+        const q = query(collection(db, "tokens"), where("tokenId", "==", tokenId));
+        const snapshot = await getDocs(q);
+        if (!snapshot.empty) {
+          await updateDoc(doc(db, "tokens", snapshot.docs[0].id), { status: 'cancelled' });
+        }
+      } catch (e) {
+        console.warn("Firestore Cancel Query Failed:", e);
+      }
+    }
   };
 
   // Filter tokens on render based on the current user
@@ -117,12 +203,15 @@ export const AuthProvider = ({ children }) => {
   return (
     <AuthContext.Provider value={{ 
       user, 
-      tokens: userTokens, 
+      tokens: userTokens,
+      allTokens: tokens,
+      loading,
       login, 
       signup, 
       updateProfile, 
       logout, 
-      bookToken 
+      bookToken,
+      cancelToken
     }}>
       {children}
     </AuthContext.Provider>

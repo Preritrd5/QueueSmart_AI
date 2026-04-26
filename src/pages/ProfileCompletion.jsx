@@ -5,7 +5,7 @@ import { ShieldCheck, User, Phone, Calendar, ArrowRight, Loader2, FileCheck, Che
 import { motion, AnimatePresence } from 'framer-motion';
 
 const ProfileCompletion = () => {
-  const { user, updateProfile } = useAuth();
+  const { user, updateProfile, loading } = useAuth();
   const navigate = useNavigate();
   const [formData, setFormData] = useState({
     name: user?.name || '',
@@ -21,6 +21,14 @@ const ProfileCompletion = () => {
   const [expectedOtp, setExpectedOtp] = useState('');
   const [isSendingOtp, setIsSendingOtp] = useState(false);
   const [twilioError, setTwilioError] = useState(null);
+
+  if (loading) {
+    return (
+      <div className="h-screen w-full flex items-center justify-center bg-slate-50">
+        <div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
+      </div>
+    );
+  }
 
   // If user is not present or already setup, handle appropriately (for safety)
   if (!user) {
@@ -39,7 +47,7 @@ const ProfileCompletion = () => {
 
       try {
         // Call the local backend server that integrates with Twilio
-        const response = await fetch('http://localhost:3001/api/send-otp', {
+        const response = await fetch('/api/send-otp', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ phone: formData.phone, otp: generatedOtp })
@@ -127,7 +135,7 @@ const ProfileCompletion = () => {
                   <ShieldCheck className="text-green-600 group-hover:scale-110 transition-transform" size={24} />
                   <div className="text-left">
                     <h3 className="font-black text-slate-800 text-lg">Link DigiLocker / KYC</h3>
-                    <p className="text-xs text-slate-500 font-medium">Verify Aadhaar via Twilio SMS OTP.</p>
+                    <p className="text-xs text-slate-500 font-medium">Verify Aadhaar via WhatsApp OTP.</p>
                   </div>
                 </motion.button>
               )}
@@ -191,7 +199,7 @@ const ProfileCompletion = () => {
                   className="p-6 bg-slate-50 border border-slate-200 rounded-2xl space-y-4 relative"
                 >
                   <div>
-                    <label className="text-[10px] uppercase font-black text-slate-500 tracking-widest ml-1">Enter OTP sent via Twilio to {formData.phone}</label>
+                    <label className="text-[10px] uppercase font-black text-slate-500 tracking-widest ml-1">Enter OTP sent via WhatsApp to {formData.phone}</label>
                     <input 
                       type="text" 
                       maxLength="6"

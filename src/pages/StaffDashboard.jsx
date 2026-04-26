@@ -1,31 +1,76 @@
-import React, { useState, memo } from 'react';
+import React, { useState, useEffect, memo } from 'react';
 import { motion } from 'framer-motion';
 import { Users, UserPlus, Phone, CreditCard, ChevronRight, CheckCircle, AlertCircle, Search } from 'lucide-react';
+import { getQueueStatus } from '../utils/mockData';
+import { db } from '../firebase';
+import { collection, query, onSnapshot, doc, updateDoc, addDoc, orderBy } from 'firebase/firestore';
 
 const StaffDashboard = memo(() => {
   const [activeTab, setActiveTab] = useState('overview'); // overview, assist, counters
   const [search, setSearch] = useState('');
 
-  const [queue, setQueue] = useState([
-    { id: '1', name: 'Ramesh Kumar', age: 68, service: 'Aadhaar Update', status: 'waiting', priority: true, time: '10:15 AM' },
-    { id: '2', name: 'Sita Devi', age: 72, service: 'Pension Inquiry', status: 'waiting', priority: true, time: '10:20 AM' },
-    { id: '3', name: 'Anil Gupta', age: 34, service: 'New Account', status: 'waiting', priority: false, time: '10:25 AM' },
-    { id: '4', name: 'Zoya Khan', age: 29, service: 'Cash Deposit', status: 'serving', priority: false, time: '10:10 AM' },
-  ]);
+  const [queue, setQueue] = useState([]);
+
+  useEffect(() => {
+    const q = query(collection(db, 'tokens'), orderBy('createdAt', 'asc'));
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const tokens = snapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data(),
+        name: doc.data().userName || 'Unknown User',
+        age: doc.data().userAge || '--',
+        service: doc.data().serviceType,
+        time: new Date(doc.data().createdAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
+        priority: doc.data().priority || false,
+        severity: doc.data().severity || doc.data().aiPriorityLevel || null
+      }));
+      setQueue(tokens);
+    });
+    return () => unsubscribe();
+  }, []);
+
+  const crowdStatus = getQueueStatus(queue.filter(q => q.status === 'waiting').length);
+
+  const filteredQueue = queue.filter(q => 
+    q.name.toLowerCase().includes(search.toLowerCase()) || 
+    q.service.toLowerCase().includes(search.toLowerCase())
+  );
 
   const [assistForm, setAssistForm] = useState({ name: '', age: '', phone: '', service: 'Aadhaar Update' });
 
-  const handleCallNext = () => {
-    // Simple simulation: first waiting token becomes serving
-    const nextIdx = queue.findIndex(q => q.status === 'waiting');
-    if (nextIdx !== -1) {
-      const newQueue = [...queue];
-      // Mark current serving as done
-      newQueue.forEach(q => { if (q.status === 'serving') q.status = 'done'; });
-      // Call next
-      newQueue[nextIdx].status = 'serving';
-      setQueue(newQueue);
+  const handleCallNext = async () => {
+    const servingToken = queue.find(q => q.status === 'serving');
+    if (servingToken) {
+      await updateDoc(doc(db, 'tokens', servingToken.id), { status: 'done' });
+      
+      if (servingToken.startedServingAt) {
+        const actualTimeTaken = Math.round((Date.now() - new Date(servingToken.startedServingAt).getTime()) / 60000);
+        await addDoc(collection(db, 'serviceLogs'), {
+          serviceType: servingToken.serviceType || 'Unknown',
+          severity: servingToken.severity || servingToken.aiPriorityLevel || 'medium',
+          symptoms: servingToken.symptoms || '',
+          actualTimeTaken: Math.max(1, actualTimeTaken),
+          timestamp: new Date().toISOString()
+        });
+      }
     }
+    
+    const nextToken = queue.find(q => q.status === 'waiting');
+    if (nextToken) {
+      await updateDoc(doc(db, 'tokens', nextToken.id), { 
+        status: 'serving',
+        startedServingAt: new Date().toISOString()
+      });
+    }
+  };
+
+  const getSeverityBadge = (severity) => {
+    if (!severity) return null;
+    const s = severity.toLowerCase();
+    if (s === 'high') return <span className="bg-rose-100 text-rose-600 text-[8px] px-2 py-0.5 rounded-full font-black border border-rose-200 uppercase">HIGH SEV</span>;
+    if (s === 'medium') return <span className="bg-amber-100 text-amber-600 text-[8px] px-2 py-0.5 rounded-full font-black border border-amber-200 uppercase">MED SEV</span>;
+    if (s === 'low') return <span className="bg-green-100 text-green-600 text-[8px] px-2 py-0.5 rounded-full font-black border border-green-200 uppercase">LOW SEV</span>;
+    return null;
   };
 
   return (
@@ -35,7 +80,11 @@ const StaffDashboard = memo(() => {
         <aside className="w-64 bg-white h-screen sticky top-0 p-6 border-r border-slate-200 shadow-sm hidden lg:block">
           <div className="mb-10">
             <h2 className="text-2xl font-black text-slate-900 tracking-tighter">Staff Panel</h2>
-            <p className="text-[10px] text-slate-400 uppercase tracking-widest font-black">Cauvery Bhavan Center</p>
+            <div className="flex items-center gap-2 mt-1">
+              <div className={`w-2 h-2 rounded-full ${crowdStatus.dot} animate-pulse`} />
+              <p className={`text-[9px] uppercase tracking-widest font-black ${crowdStatus.color}`}>{crowdStatus.label}</p>
+            </div>
+            <p className="text-[10px] text-slate-400 uppercase tracking-widest font-black mt-2">Cauvery Bhavan Center</p>
           </div>
           
           <nav className="space-y-2">
@@ -76,7 +125,9 @@ const StaffDashboard = memo(() => {
                      <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
                      <input 
                        type="text" 
-                       placeholder="Search by name or token ID..." 
+                       value={search}
+                       onChange={(e) => setSearch(e.target.value)}
+                       placeholder="Search by name or service..." 
                        className="w-full bg-white border border-slate-200 rounded-full py-3 pl-12 pr-4 text-sm font-bold text-slate-700 outline-none focus:border-primary transition-colors shadow-sm"
                      />
                    </div>
@@ -98,7 +149,7 @@ const StaffDashboard = memo(() => {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 bg-white">
-                      {queue.map(q => (
+                      {filteredQueue.map(q => (
                         <tr key={q.id} className="hover:bg-slate-50 transition-colors">
                           <td className="px-6 py-4">
                             <div className="flex items-center gap-3">
@@ -111,6 +162,7 @@ const StaffDashboard = memo(() => {
                                   {q.priority && (
                                     <span className="bg-amber-100 text-amber-600 text-[8px] px-2 py-0.5 rounded-full font-black border border-amber-200">PRIORITY</span>
                                   )}
+                                  {getSeverityBadge(q.severity)}
                                 </div>
                                 <div className="text-[10px] text-slate-500 font-medium">Age: {q.age}</div>
                               </div>

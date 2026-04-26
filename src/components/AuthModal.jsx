@@ -16,18 +16,18 @@ const AuthModal = ({ isOpen, onClose, initialMode = 'login' }) => {
     if (isOpen) setIsLogin(initialMode === 'login');
   }, [isOpen, initialMode]);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (isLogin) {
-      const loggedInUser = login(email);
+      const loggedInUser = await login(email);
       onClose();
-      if (loggedInUser.isNew) {
+      if (loggedInUser && loggedInUser.isNew) {
         navigate('/profile-setup');
       } else {
         navigate('/dashboard');
       }
     } else {
-      signup(email, name);
+      await signup(email, name);
       onClose();
       navigate('/profile-setup');
     }

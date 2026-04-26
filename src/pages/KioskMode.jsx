@@ -62,7 +62,7 @@ const KioskMode = memo(() => {
         <div className="flex items-center gap-6">
            <div className="text-right hidden sm:block">
              <p className="text-[10px] md:text-xs text-slate-400 font-black uppercase tracking-widest">Cauvery Bhavan One</p>
-             <p className="text-xs md:text-base font-black text-secondary">25 April, 2026</p>
+             <p className="text-xs md:text-base font-black text-secondary">{new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
            </div>
            {/* Language Selector Button */}
            <button 

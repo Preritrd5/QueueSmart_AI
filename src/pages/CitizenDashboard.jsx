@@ -3,17 +3,26 @@ import { useAuth } from '../context/AuthContext';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ShieldCheck, User, Building, HeartPulse, Bus, Zap, Landmark, AlertTriangle, ArrowRight, FileText, CheckCircle2, Navigation, Sparkles } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import HealthcareFlow from '../components/HealthcareFlow';
 
 const CitizenDashboard = () => {
-  const { user, tokens, bookToken } = useAuth();
+  const { user, tokens, bookToken, loading } = useAuth();
   const navigate = useNavigate();
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [isEmergency, setIsEmergency] = useState(null);
   const [showRecommendation, setShowRecommendation] = useState(false);
 
+  if (loading) {
+    return (
+      <div className="h-screen w-full flex items-center justify-center bg-slate-50">
+        <div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
+      </div>
+    );
+  }
+
   // Fallback for safety
   if (!user) {
-    return <div className="p-10 text-center"><p>Please sign in.</p></div>;
+    return <div className="p-20 text-center font-outfit min-h-screen bg-slate-50"><p className="text-slate-400 font-bold uppercase tracking-widest">Please sign in to access your dashboard.</p></div>;
   }
 
   const activeToken = tokens.find(t => t.status === 'waiting');
@@ -135,25 +144,19 @@ const CitizenDashboard = () => {
 
         {/* Dynamic UI based on selection */}
         <AnimatePresence mode="wait">
-          {selectedCategory === 'hospital' && isEmergency === null && (
-            <motion.div key="hospital-prompt" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
-              <div className="bg-rose-50 border border-rose-200 p-8 rounded-[32px] shadow-sm mt-4">
-                <h3 className="text-2xl font-black text-rose-800 mb-6 flex items-center gap-2">
-                  <AlertTriangle /> Is this an Emergency?
-                </h3>
-                <div className="flex flex-col sm:flex-row gap-4">
-                  <button onClick={handleBookEmergency} className="flex-1 bg-rose-600 text-white p-6 rounded-2xl font-black text-lg shadow-lg hover:bg-rose-700 transition-colors flex items-center justify-center gap-2">
-                    <HeartPulse /> Yes, Book Emergency
-                  </button>
-                  <button onClick={() => setIsEmergency(false)} className="flex-1 bg-white border border-rose-200 text-rose-700 p-6 rounded-2xl font-bold text-lg hover:bg-rose-100 transition-colors">
-                    No, General Checkup
-                  </button>
-                </div>
-              </div>
+          {selectedCategory === 'hospital' && (
+            <motion.div key="hospital-flow" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="mt-6">
+              <HealthcareFlow 
+                onComplete={(data) => {
+                  bookToken(data);
+                  navigate('/live-status');
+                }}
+                onCancel={() => setSelectedCategory(null)}
+              />
             </motion.div>
           )}
 
-          {selectedCategory !== null && (selectedCategory !== 'hospital' || isEmergency === false) && (
+          {selectedCategory !== null && selectedCategory !== 'hospital' && (
             <motion.div key="routing" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="glass-white p-8 rounded-[32px] border border-slate-200 shadow-md mt-4">
                <h3 className="text-xl font-black text-slate-900 mb-6">AI Smart Routing</h3>
                

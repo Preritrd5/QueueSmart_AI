@@ -7,7 +7,27 @@ export const centers = [
     lng: 77.5750,
     queueSize: 42,
     hours: '09:00 AM - 05:00 PM',
-    serviceType: 'Health, OPD, Consultation'
+    serviceType: 'Health, OPD, Consultation, Emergency'
+  },
+  {
+    id: 'blr-hosp-2',
+    name: 'St. Johns Medical College',
+    address: 'Sarjapur Road, Bengaluru 560034',
+    lat: 12.9340,
+    lng: 77.6120,
+    queueSize: 15,
+    hours: '24 Hours',
+    serviceType: 'Health, Speciality, Emergency'
+  },
+  {
+    id: 'blr-hosp-3',
+    name: 'Manipal Hospital',
+    address: 'Old Airport Road, Bengaluru 560017',
+    lat: 12.9592,
+    lng: 77.6444,
+    queueSize: 8,
+    hours: '24 Hours',
+    serviceType: 'Health, Multispeciality, Emergency'
   },
   {
     id: 'blr-bbmp-1',
@@ -40,6 +60,16 @@ export const centers = [
     serviceType: 'Aadhaar, Voter ID, Certificates'
   },
   {
+    id: 'blr-hosp-4',
+    name: 'Apollo Hospital',
+    address: 'Bannerghatta Road, Bengaluru 560076',
+    lat: 12.8959,
+    lng: 77.5986,
+    queueSize: 18,
+    hours: '24 Hours',
+    serviceType: 'Health, Multispeciality, Cardiology'
+  },
+  {
     id: 'blr-rjn-1',
     name: 'Rajajinagar Mini Vidhana Soudha',
     address: '2nd Block, Rajajinagar, Bengaluru 560010',
@@ -50,6 +80,13 @@ export const centers = [
     serviceType: 'Caste/Income Certificates, Land Records'
   }
 ];
+
+export const getQueueStatus = (queueSize) => {
+  if (queueSize > 30) return { label: 'Full Queue', color: 'text-slate-900', bg: 'bg-slate-100', dot: 'bg-slate-900', icon: '⚫' };
+  if (queueSize > 20) return { label: 'High Crowd', color: 'text-rose-600', bg: 'bg-rose-50', dot: 'bg-rose-500', icon: '🔴' };
+  if (queueSize > 10) return { label: 'Medium Crowd', color: 'text-amber-600', bg: 'bg-amber-50', dot: 'bg-amber-500', icon: '🟡' };
+  return { label: 'Low Crowd', color: 'text-green-600', bg: 'bg-green-50', dot: 'bg-green-500', icon: '🟢' };
+};
 
 export const getQueueColor = (size) => {
   if (size < 20) return '#4CAF50'; // Green

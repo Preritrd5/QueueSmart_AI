@@ -5,26 +5,101 @@ import { Clock, Bell, BellOff, MessageSquare, Mic, Sparkles, ChevronLeft, MapPin
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
+import { db } from '../firebase';
+import { collection, query, where, orderBy, onSnapshot } from 'firebase/firestore';
+
 const LiveTracker = () => {
-  const { user, tokens } = useAuth();
+  const { user, tokens: userTokens, allTokens, cancelToken } = useAuth();
   const navigate = useNavigate();
   const [notifications, setNotifications] = useState(true);
 
-  // Find active token
-  const activeToken = tokens?.find(t => t.status === 'waiting');
+  // Find active token (could be waiting or serving)
+  const activeToken = userTokens?.find(t => t.status === 'waiting' || t.status === 'serving');
   
-  // If no active token, simulate position or show nothing
-  const [position, setPosition] = useState(activeToken?.estimatedWait ? Math.ceil(activeToken.estimatedWait / 4) : 12);
-  const total = 45;
+  const [position, setPosition] = useState(1);
+  const [tokenStatus, setTokenStatus] = useState('waiting');
+  const [estimatedWaitTime, setEstimatedWaitTime] = useState(0);
+  const [servingToken, setServingToken] = useState(null);
+  const total = 45; // arbitrary max scale for the progress circle
 
-  // Simulation of queue movement
+  const calculateQueue = (allTokensList) => {
+      const serving = allTokensList.find(t => t.status === 'serving');
+      setServingToken(serving);
+
+      const waitingTokens = allTokensList.filter(t => t.status === 'waiting');
+      const myTokenInDb = allTokensList.find(t => t.tokenId === activeToken.tokenId);
+
+      if (myTokenInDb) {
+        setTokenStatus(myTokenInDb.status);
+        if (myTokenInDb.status === 'serving') {
+          setPosition(0);
+          setEstimatedWaitTime(0);
+        } else if (myTokenInDb.status === 'waiting') {
+          // Sort waitingTokens by createdAt to be safe
+          const sortedWaiting = [...waitingTokens].sort((a,b) => new Date(a.createdAt) - new Date(b.createdAt));
+          const myIndex = sortedWaiting.findIndex(t => t.tokenId === activeToken.tokenId);
+          
+          if (myIndex !== -1) {
+            setPosition(myIndex + 1);
+            
+            // Sum estimated time of all tokens ahead
+            let waitTimeSum = 0;
+            for (let i = 0; i < myIndex; i++) {
+              waitTimeSum += sortedWaiting[i].estimatedServiceTime || 15;
+            }
+            
+            // Add currently serving token's time
+            if (serving) {
+                waitTimeSum += serving.estimatedServiceTime || 15;
+            }
+
+            setEstimatedWaitTime(waitTimeSum);
+          } else {
+            setPosition(0);
+            setEstimatedWaitTime(0);
+          }
+        } else {
+          setPosition(0);
+          setEstimatedWaitTime(0);
+        }
+      } else {
+        // Not found in list
+        setTokenStatus('waiting');
+        setPosition(1);
+        setEstimatedWaitTime(activeToken.estimatedServiceTime || 15);
+      }
+  };
+
   useEffect(() => {
     if (!activeToken) return;
-    const interval = setInterval(() => {
-      setPosition(prev => (prev > 1 ? prev - 1 : 1));
-    }, 15000); // Every 15 seconds for demo
-    return () => clearInterval(interval);
-  }, [activeToken]);
+
+    let useFallback = true;
+    
+    try {
+      const q = query(
+        collection(db, 'tokens'),
+        orderBy('createdAt', 'asc')
+      );
+
+      const unsubscribe = onSnapshot(q, (snapshot) => {
+        useFallback = false;
+        const dbTokens = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        if (dbTokens.length === 0) {
+           // Firestore works but is empty (maybe rules blocked read?), fallback to cross-tab local storage
+           calculateQueue(allTokens || []);
+        } else {
+           calculateQueue(dbTokens);
+        }
+      }, (err) => {
+        console.warn("Firestore error, using local fallback", err);
+        if (useFallback) calculateQueue(allTokens || []);
+      });
+
+      return () => unsubscribe();
+    } catch (err) {
+      if (useFallback) calculateQueue(allTokens || []);
+    }
+  }, [activeToken, allTokens]);
 
   if (!user) {
     return (
@@ -137,8 +212,12 @@ const LiveTracker = () => {
 
             {/* Inner Content */}
             <div className="absolute inset-0 flex flex-col items-center justify-center">
-               <span className="text-[10px] uppercase tracking-widest text-slate-400 font-black">Your Position</span>
-               <span className="text-7xl font-black text-slate-900">{position}</span>
+               <span className="text-[10px] uppercase tracking-widest text-slate-400 font-black">
+                 {tokenStatus !== 'waiting' ? "Status" : "Your Position"}
+               </span>
+               <span className="text-7xl font-black text-slate-900">
+                 {tokenStatus === 'serving' ? "IN" : (tokenStatus === 'done' ? "DONE" : position)}
+               </span>
                <div className="flex items-center gap-1 mt-2 bg-green-50 px-3 py-1 rounded-full border border-green-100">
                  <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
                  <span className="text-[10px] font-black text-green-600 uppercase tracking-widest">Live</span>
@@ -147,23 +226,48 @@ const LiveTracker = () => {
           </div>
 
           <div className="mt-8 text-center space-y-2">
-            <h2 className="text-4xl font-black text-slate-900">~{position * 4} Minutes</h2>
+            <h2 className="text-4xl font-black text-slate-900">~{estimatedWaitTime} Minutes</h2>
             <p className="text-slate-500 flex items-center justify-center gap-2 font-medium">
               <Clock size={18} className="text-secondary" /> Estimated Wait Time
             </p>
             <div className="pt-2">
                <span className="text-[9px] bg-primary/5 px-4 py-1.5 rounded-full text-primary font-black uppercase tracking-widest border border-primary/20">
-                 AI Predicted by Gemini
+                 Based on current queue & case severity
                </span>
             </div>
           </div>
+        </div>
+
+        {/* AI Breakdown UI */}
+        <div className="glass-white p-6 rounded-[32px] border border-slate-100 shadow-md">
+           <div className="flex items-center gap-2 mb-4">
+              <Sparkles className="text-secondary" size={20} />
+              <h3 className="font-black text-slate-800 text-lg">AI Wait Time Breakdown</h3>
+           </div>
+           <div className="grid grid-cols-3 gap-4 text-center">
+              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100">
+                 <p className="text-[10px] uppercase font-black text-slate-400 tracking-widest mb-1">Base AI Estimate</p>
+                 <p className="text-2xl font-black text-slate-700">{activeToken.aiBaseEstimate || activeToken.estimatedWait || 30}m</p>
+              </div>
+              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100">
+                 <p className="text-[10px] uppercase font-black text-slate-400 tracking-widest mb-1">Historical Data</p>
+                 <p className="text-2xl font-black text-slate-700">{activeToken.historicalAverage || activeToken.estimatedWait || 30}m</p>
+              </div>
+              <div className="bg-primary/5 p-4 rounded-2xl border border-primary/20">
+                 <p className="text-[10px] uppercase font-black text-primary tracking-widest mb-1">Final Per Patient</p>
+                 <p className="text-2xl font-black text-primary">{activeToken.estimatedServiceTime || activeToken.estimatedWait || 30}m</p>
+              </div>
+           </div>
+           <p className="text-xs text-slate-500 font-medium mt-4 text-center">
+             Your total wait time is calculated by adding the individual AI-predicted times of everyone currently ahead of you in the queue.
+           </p>
         </div>
 
         {/* Info Grid */}
         <div className="grid grid-cols-2 gap-6">
           <div className="glass-white p-8 rounded-[32px] border border-slate-100 text-center shadow-lg hover:border-primary/20 transition-colors">
             <p className="text-[10px] text-slate-400 uppercase font-black tracking-widest mb-2">Serving Now</p>
-            <p className="text-5xl font-black text-slate-900">#{Math.max(1, 45 - position)}</p>
+            <p className="text-5xl font-black text-slate-900">#{servingToken ? (position > 0 ? position - 1 : position) : Math.max(1, 45 - position)}</p>
             <div className="mt-4 inline-block px-3 py-1 bg-secondary/10 rounded-lg text-[10px] text-secondary font-black uppercase tracking-widest">
               Counter 03
             </div>
@@ -179,6 +283,11 @@ const LiveTracker = () => {
             </div>
             <p className="text-[10px] text-slate-400 mt-4 uppercase tracking-widest font-black">Scan at Counter</p>
           </div>
+        </div>
+        <div className="mt-8 text-center">
+           <button onClick={() => cancelToken(activeToken.tokenId)} className="text-sm font-bold text-rose-500 hover:text-rose-600 transition-colors uppercase tracking-widest">
+             Cancel My Token
+           </button>
         </div>
       </div>
     </div>

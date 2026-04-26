@@ -43,28 +43,7 @@ const LandingPage = () => {
       </div>
 
       {/* Navigation */}
-      <nav className="relative w-full z-50 px-6 py-6 flex justify-between items-center lg:px-20">
-        <Link to="/" className="flex items-center gap-2">
-          <div className="w-10 h-10 bg-primary rounded-xl flex items-center justify-center shadow-gold">
-            <Ticket className="text-white" size={20} />
-          </div>
-          <span className="text-2xl font-black text-slate-800 tracking-tighter">
-            Queue<span className="text-primary">Smart</span>
-          </span>
-        </Link>
-        <div className="hidden md:flex gap-8 text-xs font-black text-slate-500 uppercase tracking-widest items-center">
-          {user && <Link to="/dashboard" className="hover:text-primary transition-colors">Dashboard</Link>}
-          {user && <Link to="/profile-setup" className="hover:text-primary transition-colors">Profile & KYC</Link>}
-          <Link to="/find-centers" className="hover:text-primary transition-colors">Find Centers</Link>
-          <Link to="/smart-planner" className="hover:text-primary transition-colors">Smart Planner</Link>
-          <Link to="/staff" className="m3-button m3-button-gold py-2 px-6">Admin</Link>
-          {user && (
-            <button onClick={logout} className="hover:text-rose-500 transition-colors flex items-center gap-1">
-              <LogOut size={14} /> Sign Out
-            </button>
-          )}
-        </div>
-      </nav>
+      {/* Navigation moved to Layout.jsx */}
 
       {/* Hero Section */}
       <div className="relative z-20 flex-grow flex flex-col items-center justify-center px-6 py-10">
